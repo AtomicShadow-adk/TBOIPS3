@@ -1,32 +1,73 @@
-TARGET		:= isaac_ps3
-BUILD		:= build
-SOURCES		:= src
-INCLUDES	:= include
+.SUFFIXES:
+ifeq ($(strip $(PSL1GHT)),)
+$(error "Falta definir PSL1GHT")
+endif
 
 include $(PSL1GHT)/ppu_rules
 
-CFILES		:= $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
-OBJS		:= $(CFILES:.c=.o)
+TARGET    := isaac-ps3
+BUILD     := build
+SOURCES   := src
+DATA      := data
+INCLUDES  := include
 
-CFLAGS		:= -O2 -Wall $(MACHDEP) $(INCLUDE)
-LDFLAGS		:= $(MACHDEP) -Wl,-Map,$(notdir $@).map
-LIBS		:= -lrt -llv2
+TITLE     := Isaac PS3
+APPID     := ISAAC0001
+CONTENTID := UP0001-$(APPID)_00-0000000000000000
 
-all: $(TARGET).self EBOOT.BIN
+CFLAGS    = -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE)
+CXXFLAGS  = $(CFLAGS)
+LDFLAGS   = $(MACHDEP) -Wl,-Map,$(notdir $@).map
 
-$(TARGET).elf: $(OBJS)
-	$(CC) $(LDFLAGS) $(OBJS) $(LIBPATHS) $(LIBS) -o $@
+LIBS      := -lrsx -lgcm_sys -lsysutil -lio -lsysmodule -lrt -llv2 -lm
+LIBDIRS   :=
 
-$(TARGET).self: $(TARGET).elf
-	$(STRIP) $< -o $(TARGET)_strip.elf
-	sprxlinker $(TARGET)_strip.elf
-	make_self_npdrm $(TARGET)_strip.elf $@ UP0001-ISAAC0001_00-0000000000000001
+ifneq ($(BUILD),$(notdir $(CURDIR)))
 
-EBOOT.BIN: $(TARGET).self
-	fself.py $< $@
+export OUTPUT  := $(CURDIR)/$(TARGET)
+export VPATH   := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir)) $(foreach dir,$(DATA),$(CURDIR)/$(dir))
+export DEPSDIR := $(CURDIR)/$(BUILD)
+export BUILDDIR := $(CURDIR)/$(BUILD)
 
-%.o: $(SOURCES)/%.c
-	$(CC) $(CFLAGS) -c $< -o $@
+CFILES   := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+CPPFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
+SFILES   := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
+BINFILES := $(foreach dir,$(DATA),$(notdir $(wildcard $(dir)/*.bin)))
+
+ifeq ($(strip $(CPPFILES)),)
+export LD := $(CC)
+else
+export LD := $(CXX)
+endif
+
+export OFILES := $(addsuffix .o,$(BINFILES)) $(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(SFILES:.s=.o)
+export INCLUDE := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) $(foreach dir,$(LIBDIRS),-I$(dir)/include) $(LIBPSL1GHT_INC) -I$(CURDIR)/$(BUILD)
+export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib) $(LIBPSL1GHT_LIB)
+
+.PHONY: all $(BUILD) pkg clean
+
+all: $(BUILD)
+
+$(BUILD):
+	@mkdir -p $@
+	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+
+pkg: $(BUILD)
+	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile $(OUTPUT).pkg
 
 clean:
-	rm -f *.o *.elf *.self EBOOT.BIN *.map
+	@rm -rf $(BUILD) $(OUTPUT).elf $(OUTPUT).self $(OUTPUT).fake.self $(OUTPUT)*.pkg EBOOT.BIN
+
+else
+
+DEPENDS := $(OFILES:.o=.d)
+
+$(OUTPUT).self: $(OUTPUT).elf
+$(OUTPUT).elf: $(OFILES)
+
+%.bin.o: %.bin
+	@$(bin2o)
+
+-include $(DEPENDS)
+
+endif
