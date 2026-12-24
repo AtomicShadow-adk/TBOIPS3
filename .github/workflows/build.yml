@@ -8,13 +8,25 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container:
-      image: ps3dev/ps3dev:latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y python3
+
+      - name: Download official ps3dev SDK
+        run: |
+          mkdir -p /usr/local/ps3dev
+          LATEST_URL=$(curl -s https://github.com | grep "browser_download_url.*linux.*tar" | cut -d '"' -f 4 | head -n 1)
+          curl -L "$LATEST_URL" -o ps3dev.tar.gz
+          tar -xzf ps3dev.tar.gz -C /usr/local/ps3dev --strip-components=1
+
       - name: Compile with PSL1GHT
+        env:
+          PS3DEV: /usr/local/ps3dev
+          PSL1GHT: /usr/local/ps3dev
+          PATH: /usr/local/ps3dev/bin:/usr/local/ps3dev/ppu/bin:/usr/local/ps3dev/spu/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
         run: make
 
       - name: Upload EBOOT.BIN
@@ -24,3 +36,4 @@ jobs:
           path: |
             *.elf
             EBOOT.BIN
+
