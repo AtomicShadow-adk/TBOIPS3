@@ -8,13 +8,35 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/ps3dev/ps3dev:latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Compile with PSL1GHT
+      - name: Cache PS3 SDK
+        id: cache-ps3dev
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/ps3dev
+          key: ps3dev-sdk-v1
+
+      - name: Build official ps3toolchain (only if not cached)
+        if: steps.cache-ps3dev.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake bison flex texinfo libncurses5-dev gcc g++ make wget libelf-dev python3-dev zlib1g-dev libtool-bin git pkg-config libssl-dev libgmp3-dev libmpfr-dev libmpc-dev
+          export PS3DEV=/home/runner/ps3dev
+          export PSL1GHT=$PS3DEV
+          export PATH=$PATH:$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin
+          mkdir -p "$PS3DEV"
+          git clone https://github.com /tmp/ps3toolchain
+          cd /tmp/ps3toolchain
+          ./toolchain.sh
+
+      - name: Compile EBOOT.BIN with PSL1GHT
+        env:
+          PS3DEV: /home/runner/ps3dev
+          PSL1GHT: /home/runner/ps3dev
+          PATH: /home/runner/ps3dev/bin:/home/runner/ps3dev/ppu/bin:/home/runner/ps3dev/spu/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
         run: make
 
       - name: Upload EBOOT.BIN
