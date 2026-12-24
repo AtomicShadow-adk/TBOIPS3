@@ -8,32 +8,14 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/ps3dev/ps3dev:latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y python3 jq curl
-
-      - name: Download official ps3dev SDK
-        run: |
-          mkdir -p "$HOME/ps3dev"
-          LATEST_URL=$(curl -s "https://github.com" | jq -r '.[0].assets[] | select(.name | test("ubuntu|linux"; "i")) | .browser_download_url' | head -n 1)
-          echo "Downloading: $LATEST_URL"
-          curl -fL "$LATEST_URL" -o ps3dev.tar.gz
-          tar -xzf ps3dev.tar.gz -C "$HOME/ps3dev"
-          ls -la "$HOME/ps3dev"
-
       - name: Compile with PSL1GHT
-        run: |
-          if [ -d "$HOME/ps3dev/ps3dev" ]; then
-            export PS3DEV="$HOME/ps3dev/ps3dev"
-          else
-            export PS3DEV="$HOME/ps3dev"
-          fi
-          export PSL1GHT="$PS3DEV"
-          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
-          make
+        run: make
 
       - name: Upload EBOOT.BIN
         uses: actions/upload-artifact@v4
