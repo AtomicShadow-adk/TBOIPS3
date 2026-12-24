@@ -17,21 +17,32 @@ jobs:
 
       - name: Download official ps3dev SDK
         run: |
-          mkdir -p /usr/local/ps3dev
-          LATEST_URL=$(curl -s https://github.com | grep "browser_download_url.*linux.*tar" | cut -d '"' -f 4 | head -n 1)
+          mkdir -p "$HOME/ps3dev"
+          LATEST_URL=$(curl -s https://github.com | grep "browser_download_url.*ubuntu.*tar" | cut -d '"' -f 4 | head -n 1)
+          echo "Downloading: $LATEST_URL"
           curl -L "$LATEST_URL" -o ps3dev.tar.gz
-          tar -xzf ps3dev.tar.gz -C /usr/local/ps3dev --strip-components=1
+          tar -xzf ps3dev.tar.gz -C "$HOME/ps3dev"
+          ls -la "$HOME/ps3dev"
 
       - name: Compile with PSL1GHT
-        env:
-          PS3DEV: /usr/local/ps3dev
-          PSL1GHT: /usr/local/ps3dev
-          PATH: /usr/local/ps3dev/bin:/usr/local/ps3dev/ppu/bin:/usr/local/ps3dev/spu/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-        run: make
+        run: |
+          if [ -d "$HOME/ps3dev/ps3dev" ]; then
+            export PS3DEV="$HOME/ps3dev/ps3dev"
+          else
+            export PS3DEV="$HOME/ps3dev"
+          fi
+          export PSL1GHT="$PS3DEV"
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PATH"
+          make
 
       - name: Upload EBOOT.BIN
         uses: actions/upload-artifact@v4
         with:
+          name: isaac-ps3-build
+          path: |
+            *.elf
+            EBOOT.BIN
+
           name: isaac-ps3-build
           path: |
             *.elf
