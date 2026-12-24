@@ -28,7 +28,9 @@ jobs:
           export PSL1GHT=$PS3DEV
           export PATH=$PATH:$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin
           mkdir -p "$PS3DEV"
-          git clone https://github.com /tmp/ps3toolchain
+          REPO_ORG="ps3dev"
+          REPO_NAME="ps3toolchain"
+          git clone "https://github.com{REPO_ORG}/${REPO_NAME}.git" /tmp/ps3toolchain
           cd /tmp/ps3toolchain
           ./toolchain.sh
 
