@@ -13,14 +13,14 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y python3
+        run: sudo apt-get update && sudo apt-get install -y python3 jq curl
 
       - name: Download official ps3dev SDK
         run: |
           mkdir -p "$HOME/ps3dev"
-          LATEST_URL=$(curl -s https://github.com | grep "browser_download_url.*ubuntu.*tar" | cut -d '"' -f 4 | head -n 1)
+          LATEST_URL=$(curl -s "https://github.com" | jq -r '.[0].assets[] | select(.name | test("ubuntu|linux"; "i")) | .browser_download_url' | head -n 1)
           echo "Downloading: $LATEST_URL"
-          curl -L "$LATEST_URL" -o ps3dev.tar.gz
+          curl -fL "$LATEST_URL" -o ps3dev.tar.gz
           tar -xzf ps3dev.tar.gz -C "$HOME/ps3dev"
           ls -la "$HOME/ps3dev"
 
@@ -42,4 +42,3 @@ jobs:
           path: |
             *.elf
             EBOOT.BIN
-
