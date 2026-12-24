@@ -43,8 +43,3 @@ jobs:
             *.elf
             EBOOT.BIN
 
-          name: isaac-ps3-build
-          path: |
-            *.elf
-            EBOOT.BIN
-
