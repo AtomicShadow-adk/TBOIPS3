@@ -7,44 +7,42 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    env:
+      PS3DEV: /home/runner/ps3dev
+      PSL1GHT: /home/runner/ps3dev
+
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Cache PS3 SDK
-        id: cache-ps3dev
-        uses: actions/cache@v4
-        with:
-          path: /home/runner/ps3dev
-          key: ps3dev-sdk-v1
-
-      - name: Build official ps3toolchain (only if not cached)
-        if: steps.cache-ps3dev.outputs.cache-hit != 'true'
+      - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y autoconf automake bison flex texinfo libncurses5-dev gcc g++ make wget libelf-dev python3-dev zlib1g-dev libtool-bin git pkg-config libssl-dev libgmp3-dev libmpfr-dev libmpc-dev
-          export PS3DEV=/home/runner/ps3dev
-          export PSL1GHT=$PS3DEV
-          export PATH=$PATH:$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin
-          mkdir -p "$PS3DEV"
-          REPO_ORG="ps3dev"
-          REPO_NAME="ps3toolchain"
-          git clone "https://github.com{REPO_ORG}/${REPO_NAME}.git" /tmp/ps3toolchain
-          cd /tmp/ps3toolchain
-          ./toolchain.sh
+          sudo apt-get install -y make python3 libelf1 libgmp10
+
+      - name: Install prebuilt PS3 SDK
+        run: |
+          curl -fsSL --retry 3 https://github.com/ps3dev/ps3dev/releases/download/nightly-2026-12-18/ps3dev-linux-X64.tar.gz | tar xz -C /home/runner
+          echo "$PS3DEV/bin" >> "$GITHUB_PATH"
+          echo "$PS3DEV/ppu/bin" >> "$GITHUB_PATH"
+          echo "$PS3DEV/spu/bin" >> "$GITHUB_PATH"
 
       - name: Compile EBOOT.BIN with PSL1GHT
-        env:
-          PS3DEV: /home/runner/ps3dev
-          PSL1GHT: /home/runner/ps3dev
-          PATH: /home/runner/ps3dev/bin:/home/runner/ps3dev/ppu/bin:/home/runner/ps3dev/spu/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-        run: make
+        run: |
+          make
+          make pkg
+          eboot=$(find . -path '*/USRDIR/EBOOT.BIN' -print -quit)
+          test -n "$eboot" || { echo "No se generó EBOOT.BIN"; exit 1; }
+          cp "$eboot" EBOOT.BIN
 
-      - name: Upload EBOOT.BIN
-        uses: actions/upload-artifact@v4
+      - name: Upload build
+        uses: actions/upload-artifact@v7
         with:
           name: isaac-ps3-build
           path: |
             *.elf
+            *.self
+            *.pkg
             EBOOT.BIN
+          if-no-files-found: error
